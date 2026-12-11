@@ -8,6 +8,9 @@ import { Knot, Logo } from "../brand/Logo";
 
 const ITEMS = [
   { href: "/admin", label: "início", exact: true },
+  { href: "/admin/tarefas", label: "central de tarefas" },
+  { href: "/admin/ideias", label: "ideias" },
+  { href: "/admin/calendario", label: "calendário" },
   { href: "/admin/eventos", label: "encontros" },
   { href: "/admin/inscricoes", label: "inscrições" },
   { href: "/admin/cupons", label: "cupons de desconto" },
@@ -23,7 +26,7 @@ export function AdminNav({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
   return (
-    <aside className="sticky top-0 z-30 bg-green text-cream md:h-svh">
+    <aside className="sticky top-0 z-30 bg-green text-cream md:flex md:h-svh md:flex-col md:overflow-y-auto">
       <div className="flex items-center justify-between px-4 py-3 md:block md:px-6 md:py-8">
         <Link href="/admin" className="flex items-center gap-2">
           <Logo className="h-8 w-auto md:h-10" />
@@ -33,7 +36,7 @@ export function AdminNav({ email }: { email: string }) {
           {open ? "fechar" : "menu"}
         </button>
       </div>
-      <nav className={`${open ? "block" : "hidden"} px-3 pb-4 md:block md:px-4`} onClick={() => setOpen(false)}>
+      <nav className={`${open ? "block" : "hidden"} px-3 pb-4 md:flex md:flex-1 md:flex-col md:px-4 md:pb-6`} onClick={() => setOpen(false)}>
         <ul className="space-y-1">
           {ITEMS.map((i) => (
             <li key={i.href}>
@@ -49,7 +52,7 @@ export function AdminNav({ email }: { email: string }) {
             </li>
           ))}
         </ul>
-        <div className="mt-8 space-y-3 border-t border-cream/15 px-3 pt-6 text-xs text-cream/70 md:absolute md:inset-x-4 md:bottom-6">
+        <div className="mt-8 space-y-3 border-t border-cream/15 px-3 pt-6 text-xs text-cream/70 md:mt-auto">
           <a href="/" target="_blank" className="block hover:text-lime">ver o site ↗</a>
           <p className="truncate">{email}</p>
           <form action={logoutAction}>

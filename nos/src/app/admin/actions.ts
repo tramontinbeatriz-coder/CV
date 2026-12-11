@@ -15,6 +15,7 @@ import { resendRegistrationConfirmation } from "@/lib/notifications";
 import { setPartnershipAnswered } from "@/lib/partnerships";
 import { normalizeCouponCode } from "@/lib/coupons";
 import { deleteImage, saveImage } from "@/lib/storage";
+import { detachEventFromWorkspace } from "@/lib/workspace-queries";
 import { FINANCE_SHEET_KEY, addLedgerEntry, checkSheetUrl, clearLedgerEntry } from "@/lib/finance";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string };
@@ -188,6 +189,7 @@ export async function deleteEventAction(id: string): Promise<ActionState> {
   }
   const [e] = await db.select().from(events).where(eq(events.id, id));
   const eventPhotos = await db.select().from(photos).where(eq(photos.eventId, id));
+  await detachEventFromWorkspace(id); // tarefas e ideias continuam salvas, só perdem o vínculo
   await db.delete(registrations).where(eq(registrations.eventId, id));
   await db.delete(waitlistEntries).where(eq(waitlistEntries.eventId, id));
   await db.delete(photos).where(eq(photos.eventId, id));

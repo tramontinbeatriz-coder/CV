@@ -3,6 +3,51 @@
 Endereço: **`/admin`** (ex.: `https://seusite.com.br/admin`). Entre com e-mail e senha.
 O painel funciona no celular também.
 
+## workspace das sócias (tarefas, ideias e calendário)
+
+Tudo fica no mesmo banco do site: o que uma sócia cadastra aparece para a outra (as telas se
+atualizam sozinhas a cada 30 segundos e quando você volta para a aba).
+
+### central de tarefas
+
+- **+ nova tarefa**: nome, responsável (marque Nana, Bia ou as duas), prazo, prioridade e, se for de
+  um encontro, o encontro. Descrição, observações e status dá para completar clicando na tarefa.
+- **tabela**: tudo numa lista, com edição rápida (encontro, responsável, prazo, prioridade e status
+  salvam assim que você muda). Atrasadas aparecem em rosa; prazo nos próximos 3 dias, em amarelo.
+- **kanban**: colunas por status. No computador, arraste o cartão; no celular, troque o status no cartão.
+- **minhas tarefas**: as tarefas de cada sócia, separadas em atrasadas, próximos dias, mais para frente,
+  sem prazo e concluídas. A caixinha marca como concluída.
+- Filtros por responsável, tipo (geral ou de encontro), encontro, status, prioridade e prazo. O filtro
+  fica no endereço da página: dá para mandar o link para a outra sócia.
+
+### organização de cada encontro
+
+Na página do encontro, **organização do encontro** mostra o checklist (as tarefas daquele encontro),
+a barra de progresso e as pendências. **+ usar checklist básico** cria 10 tarefas comuns com prazos
+contados a partir da data do encontro (dá para apagar ou editar qualquer uma). A lista de encontros
+mostra o progresso de cada um. Excluir um encontro **não apaga** as tarefas: elas viram tarefas gerais.
+
+### banco de ideias
+
+Cadastre ideias com mês/ano previstos, responsável, categoria, orçamento e referências. Busque,
+filtre, veja em cards ou tabela. Ideias previstas para os próximos 3 meses ganham o selo **em breve**.
+Quando uma ideia está **aprovada**, o botão **virar encontro →** cria o encontro como rascunho com nome,
+descrição e data sugerida (dia 1 do mês previsto) e liga a ideia ao encontro (status muda para
+*em planejamento*). Observações e orçamento continuam na ideia, com link a partir do encontro.
+
+### calendário
+
+Mês a mês: encontros publicados, rascunhos (em planejamento), prazos das tarefas e **datas importantes**
+da nós (cadastradas na própria página). No celular vira uma agenda por dia.
+
+### visão geral
+
+O início do painel mostra tarefas pendentes, em andamento, concluídas e atrasadas, os próximos prazos,
+as tarefas de cada sócia, os encontros em planejamento e as ideias dos próximos meses.
+
+> As sócias entram cada uma com o seu acesso (**minha conta → dar acesso**). Se o nome da conta tiver
+> “Bia”/“Beatriz” ou “Nana”/“Mariana”, *minhas tarefas* já abre na pessoa certa.
+
 ## criar um novo encontro
 
 1. **encontros → + novo encontro**

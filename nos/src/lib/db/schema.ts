@@ -215,3 +215,83 @@ export type Photo = typeof photos.$inferSelect;
 export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 export type PartnershipRequest = typeof partnershipRequests.$inferSelect;
 export type Coupon = typeof coupons.$inferSelect;
+
+/* ------------------------------------------------------------------
+ * WORKSPACE DAS SÓCIAS (ideias, tarefas e datas importantes).
+ * Tabelas novas e independentes: nada do que já existia muda.
+ * ------------------------------------------------------------------ */
+
+/** Quem pode ser responsável. "ambas" = as duas. */
+export const PARTNERS = ["nana", "bia"] as const;
+export type Partner = (typeof PARTNERS)[number];
+export const IDEA_OWNERS = ["nana", "bia", "ambas"] as const;
+export type IdeaOwner = (typeof IDEA_OWNERS)[number];
+
+export const IDEA_STATUSES = ["inicial", "avaliacao", "aprovada", "planejamento", "realizada", "arquivada"] as const;
+export type IdeaStatus = (typeof IDEA_STATUSES)[number];
+
+/** Banco de ideias: experiências e eventos que a nós quer fazer no futuro. */
+export const ideas = sqliteTable(
+  "ideas",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category"), // texto livre (ex.: bem-estar, gastronomia)
+    plannedMonth: integer("planned_month"), // 1–12
+    plannedYear: integer("planned_year"),
+    owner: text("owner", { enum: IDEA_OWNERS }).notNull().default("ambas"),
+    budgetCents: integer("budget_cents"), // estimativa (opcional)
+    notes: text("notes"), // observações e referências
+    status: text("status", { enum: IDEA_STATUSES }).notNull().default("inicial"),
+    eventId: text("event_id").references(() => events.id, { onDelete: "set null" }), // encontro criado a partir da ideia
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("ideas_status_idx").on(t.status), index("ideas_event_idx").on(t.eventId)],
+);
+
+export const TASK_STATUSES = ["todo", "doing", "waiting", "done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export const TASK_CATEGORIES = ["event", "general"] as const;
+export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+
+/** Central de tarefas: tarefas gerais da nós ou de um encontro (checklist do encontro). */
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category", { enum: TASK_CATEGORIES }).notNull().default("general"),
+    eventId: text("event_id").references(() => events.id, { onDelete: "set null" }),
+    assignees: text("assignees").notNull().default("nana,bia"), // "nana", "bia" ou "nana,bia"
+    dueDate: text("due_date"), // YYYY-MM-DD
+    priority: text("priority", { enum: TASK_PRIORITIES }).notNull().default("medium"),
+    status: text("status", { enum: TASK_STATUSES }).notNull().default("todo"),
+    notes: text("notes"),
+    completedAt: text("completed_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("tasks_event_idx").on(t.eventId), index("tasks_status_idx").on(t.status), index("tasks_due_idx").on(t.dueDate)],
+);
+
+/** Datas importantes da nós (aniversário, lançamentos, feriados…) — aparecem no calendário. */
+export const keyDates = sqliteTable(
+  "key_dates",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    date: text("date").notNull(), // YYYY-MM-DD
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("key_dates_date_idx").on(t.date)],
+);
+
+export type Idea = typeof ideas.$inferSelect;
+export type Task = typeof tasks.$inferSelect;
+export type KeyDate = typeof keyDates.$inferSelect;

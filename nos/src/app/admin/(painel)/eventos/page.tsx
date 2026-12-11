@@ -5,11 +5,14 @@ import { getAllEventsForAdmin } from "@/lib/events";
 import { formatDayMonth, formatPrice, formatTime } from "@/lib/format";
 import { todayISO } from "@/lib/format";
 import { Flash, SpotsBar, StatusPill } from "@/components/admin/ui";
+import { ProgressBar } from "@/components/admin/workspace-ui";
+import { taskCountsByEvent } from "@/lib/workspace-queries";
+import type { TaskCounts } from "@/lib/workspace";
 
 export default async function AdminEvents({ searchParams }: { searchParams: Promise<{ excluido?: string }> }) {
   const { excluido } = await searchParams;
-  const all = await getAllEventsForAdmin();
   const today = todayISO();
+  const [all, progress] = await Promise.all([getAllEventsForAdmin(), taskCountsByEvent(today)]);
   const upcoming = all.filter((e) => e.date >= today).reverse();
   const past = all.filter((e) => e.date < today);
 
@@ -24,13 +27,13 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
       </header>
       <Flash show={!!excluido}>encontro excluído.</Flash>
 
-      <EventList title="próximos" list={upcoming} empty="nenhum encontro futuro ainda." />
-      <EventList title="já aconteceram" list={past} empty="—" />
+      <EventList title="próximos" list={upcoming} empty="nenhum encontro futuro ainda." progress={progress} />
+      <EventList title="já aconteceram" list={past} empty="—" progress={progress} />
     </div>
   );
 }
 
-function EventList({ title, list, empty }: { title: string; list: Awaited<ReturnType<typeof getAllEventsForAdmin>>; empty: string }) {
+function EventList({ title, list, empty, progress }: { title: string; list: Awaited<ReturnType<typeof getAllEventsForAdmin>>; empty: string; progress: Map<string, TaskCounts> }) {
   return (
     <section className="a-card">
       <h2 className="mb-4 text-lg font-semibold text-green">{title}</h2>
@@ -53,7 +56,14 @@ function EventList({ title, list, empty }: { title: string; list: Awaited<Return
                   </p>
                 </div>
                 <StatusPill status={e.effective} published={e.published} />
-                <div className="w-full sm:w-52"><SpotsBar event={e} /></div>
+                <div className="w-full space-y-2 sm:w-52">
+                  <SpotsBar event={e} />
+                  {progress.get(e.id) ? (
+                    <ProgressBar counts={progress.get(e.id)!} label="tarefas" />
+                  ) : (
+                    <p className="text-xs text-muted">sem checklist de organização</p>
+                  )}
+                </div>
               </Link>
             </li>
           ))}

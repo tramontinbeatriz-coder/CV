@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { instagramUrl, isPlaceholder, type Content } from "@/lib/content";
+import { contactWhatsapp, whatsappUrl } from "@/lib/whatsapp";
 import { Knot, Logo } from "../brand/Logo";
 
 export function Footer({ content: c }: { content: Content }) {
   const ig = instagramUrl(c.instagram_handle);
-  const whatsappDigits = c.contact_whatsapp.replace(/\D/g, "");
+  const whatsapp = contactWhatsapp(c);
+  const whatsappHref = whatsappUrl(whatsapp);
   return (
     <footer className="relative overflow-hidden bg-green text-cream">
       <div className="mx-auto max-w-[1400px] px-5 pb-10 pt-20 md:px-10 md:pt-28">
@@ -20,7 +22,12 @@ export function Footer({ content: c }: { content: Content }) {
             </Link>
             <p className="mt-10 text-sm text-cream/80">
               {c.partner_footer}{" "}
-              <a href={`mailto:${c.contact_email}?subject=${encodeURIComponent("parceria com a nós")}`} className="link text-lime">
+              <a
+                href={whatsappUrl(whatsapp, "oi! vim pelo site da nós e queria conversar sobre uma parceria.")}
+                target="_blank"
+                rel="noreferrer"
+                className="link text-lime"
+              >
                 fale com a gente →
               </a>
             </p>
@@ -40,6 +47,11 @@ export function Footer({ content: c }: { content: Content }) {
               <p className="label mb-4 text-lime">fale com a gente</p>
               <ul className="space-y-2 text-sm break-words">
                 <li>
+                  <a className="link" href={whatsappHref} target="_blank" rel="noreferrer">
+                    whatsapp {whatsapp}
+                  </a>
+                </li>
+                <li>
                   <a className="link" href={ig} target="_blank" rel="noreferrer">
                     @{c.instagram_handle}
                   </a>
@@ -48,13 +60,6 @@ export function Footer({ content: c }: { content: Content }) {
                   <li><a className="link" href={`mailto:${c.contact_email}`}>{c.contact_email}</a></li>
                 ) : (
                   <li className="opacity-60">{c.contact_email}</li>
-                )}
-                {c.contact_whatsapp && !isPlaceholder(c.contact_whatsapp) && (
-                  <li>
-                    <a className="link" href={`https://wa.me/55${whatsappDigits}`} target="_blank" rel="noreferrer">
-                      whatsapp {c.contact_whatsapp}
-                    </a>
-                  </li>
                 )}
               </ul>
             </div>

@@ -15,6 +15,7 @@ const PORT = 3100;
 const BASE = `http://localhost:${PORT}`;
 const SHOTS = path.resolve(process.env.E2E_SHOTS ?? "test-results");
 const ADMIN = { email: "e2e@nos.test", password: "senha-de-teste-123" };
+const BIA = { email: "bia@nos.test", password: "senha-da-bia-123" }; // segunda sócia (workspace compartilhado)
 const env = {
   ...process.env,
   NODE_ENV: "production" as const,
@@ -106,9 +107,9 @@ async function main() {
   rmSync("data/e2e-uploads", { recursive: true, force: true });
 
   console.log("• preparando banco de teste");
-  for (const script of ["scripts/migrate.ts", "scripts/seed.ts"]) {
-    const r = spawnSync("npx", ["tsx", script], { env, stdio: "inherit" });
-    if (r.status !== 0) throw new Error(`${script} falhou`);
+  for (const args of [["scripts/migrate.ts"], ["scripts/seed.ts"], ["scripts/create-admin.ts", BIA.email, BIA.password, "Bia"]]) {
+    const r = spawnSync("npx", ["tsx", ...args], { env, stdio: "inherit" });
+    if (r.status !== 0) throw new Error(`${args[0]} falhou`);
   }
   if (!existsSync(".next/BUILD_ID")) throw new Error("rode `npm run build` antes do teste e2e");
 
@@ -176,7 +177,7 @@ async function main() {
 
     await step("editar encontro (local) reflete no site", async () => {
       await admin.fill('input[name="locationName"]', "Local de Teste");
-      await admin.click('button[type="submit"]');
+      await admin.getByRole("button", { name: "salvar alterações" }).click();
       await admin.getByText("alterações salvas").waitFor();
       const { html } = await spots(slug);
       assert(html.includes("Local de Teste"), "local editado não apareceu no site");
@@ -366,6 +367,172 @@ async function main() {
       await admin.screenshot({ path: `${SHOTS}/admin-galeria.png`, fullPage: true });
       const html = await (await fetch(`${BASE}/`)).text();
       assert(html.includes("/media/galeria/"), "foto destacada não apareceu na home");
+    });
+
+    console.log("\nworkspace das sócias (ideias, tarefas, calendário)");
+    const nextMonth = inDays(35).slice(0, 7);
+    const [nmYear, nmMonth] = nextMonth.split("-").map(Number);
+    let ideaUrl = "";
+    await step("ideias: cadastrar ideia (fica salva depois de recarregar)", async () => {
+      await admin.goto(`${BASE}/admin/ideias?nova=1`);
+      await admin.fill('input[name="title"]', "piquenique literário");
+      await admin.fill('input[name="category"]', "cultura");
+      await admin.fill('textarea[name="description"]', "uma tarde de leitura no parque.\n\ncada uma leva um livro.");
+      await admin.selectOption('select[name="plannedMonth"]', String(nmMonth));
+      await admin.selectOption('select[name="plannedYear"]', String(nmYear));
+      await admin.selectOption('select[name="owner"]', "bia");
+      await admin.fill('input[name="budget"]', "350,00");
+      await admin.selectOption('select[name="status"]', "aprovada");
+      await admin.fill('textarea[name="notes"]', "ref: @livrariaexemplo");
+      await admin.getByRole("button", { name: "adicionar ideia" }).click();
+      await admin.getByText("ideia adicionada").waitFor();
+      await admin.reload();
+      await admin.getByRole("link", { name: "piquenique literário" }).first().waitFor();
+      assert(await admin.getByText("em breve").first().isVisible(), "ideia do próximo mês não ficou destacada");
+      ideaUrl = (await admin.getByRole("link", { name: "piquenique literário" }).last().getAttribute("href"))!;
+      await settle(admin);
+      await admin.screenshot({ path: `${SHOTS}/admin-ideias.png`, fullPage: true });
+    });
+    await step("ideias: buscar, filtrar e ver em tabela", async () => {
+      await admin.goto(`${BASE}/admin/ideias?q=piquenique&status=aprovada&visao=tabela`);
+      await admin.locator("table").getByText("piquenique literário").waitFor();
+      await admin.goto(`${BASE}/admin/ideias?q=nada-a-ver`);
+      await admin.getByText("nenhuma ideia com esses filtros").waitFor();
+    });
+    await step("ideias: editar", async () => {
+      await admin.goto(`${BASE}${ideaUrl}`);
+      await admin.fill('input[name="title"]', "piquenique literário no parque");
+      await admin.getByRole("button", { name: "salvar ideia" }).click();
+      await admin.getByText("ideia salva").waitFor();
+    });
+    let ideaEventUrl = "";
+    await step("ideia aprovada vira encontro (rascunho) com os dados aproveitados", async () => {
+      await admin.getByRole("button", { name: "virar encontro →" }).click();
+      await admin.waitForURL(/\/admin\/eventos\/[^/]+\?da_ideia=1/);
+      ideaEventUrl = admin.url().split("?")[0];
+      const form = admin.locator("form", { has: admin.getByRole("button", { name: "salvar alterações" }) });
+      assert((await form.locator('input[name="title"]').inputValue()) === "piquenique literário no parque", "nome não veio da ideia");
+      assert((await admin.inputValue('textarea[name="summary"]')) === "uma tarde de leitura no parque.", "descrição não veio da ideia");
+      assert((await admin.inputValue('input[name="date"]')).startsWith(nextMonth), "data não veio do mês previsto");
+      assert(!(await admin.isChecked('input[name="published"]')), "deveria nascer como rascunho");
+      await admin.getByRole("link", { name: /piquenique/ }).first().waitFor(); // link de volta para a ideia
+      await admin.goto(`${BASE}${ideaUrl}`);
+      await admin.getByText("esta ideia virou o encontro").waitFor();
+      await admin.getByText("em planejamento").first().waitFor();
+    });
+    await step("encontro: checklist básico + progresso", async () => {
+      await admin.goto(ideaEventUrl);
+      await admin.getByRole("button", { name: "+ usar checklist básico" }).click();
+      await admin.getByText("10 tarefas adicionadas").waitFor();
+      await admin.getByText("0 de 10 tarefas concluídas").waitFor();
+      await admin.getByRole("checkbox", { name: /fechar local e data/ }).check();
+      await admin.getByText("1 de 10 tarefas concluídas").waitFor();
+      await admin.reload();
+      assert(await admin.getByRole("checkbox", { name: /fechar local e data/ }).isChecked(), "tarefa concluída não ficou salva");
+      await settle(admin);
+      await admin.locator("#organizacao").screenshot({ path: `${SHOTS}/admin-encontro-checklist.png` });
+    });
+    await step("encontro: adicionar tarefa direto no checklist", async () => {
+      await admin.getByText("+ adicionar tarefa a este encontro").click();
+      await admin.locator("#organizacao").locator('input[name="title"]').fill("comprar mantas");
+      await admin.locator("#organizacao").getByRole("button", { name: "adicionar" }).click();
+      await admin.getByText("1 de 11 tarefas concluídas").waitFor();
+    });
+    await step("tarefas: tarefa geral atrasada para a Bia", async () => {
+      await admin.goto(`${BASE}/admin/tarefas?nova=1`);
+      await admin.fill('input[name="title"]', "renovar domínio do site");
+      await admin.uncheck('input[name="assignees"][value="nana"]');
+      await admin.fill('input[name="dueDate"]', inDays(-2));
+      await admin.selectOption('select[name="priority"]', "high");
+      await admin.getByRole("button", { name: "adicionar tarefa" }).click();
+      await admin.getByText("tarefa adicionada").waitFor();
+      await admin.goto(`${BASE}/admin/tarefas?prazo=atrasadas`);
+      await admin.locator("table").getByText("renovar domínio do site").waitFor();
+      await settle(admin);
+      await admin.screenshot({ path: `${SHOTS}/admin-tarefas-tabela.png`, fullPage: true });
+    });
+    await step("tarefas: edição rápida na tabela fica salva", async () => {
+      await admin.goto(`${BASE}/admin/tarefas?q=mantas`);
+      await admin.locator("table").getByLabel("prioridade").first().selectOption("high");
+      await admin.waitForTimeout(800);
+      await admin.reload();
+      assert((await admin.locator("table").getByLabel("prioridade").first().inputValue()) === "high", "prioridade não foi salva");
+    });
+    await step("a outra sócia vê as mesmas tarefas e conclui a dela", async () => {
+      const ctx = await browser!.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const bia = await ctx.newPage();
+      await bia.goto(`${BASE}/admin/login`);
+      await bia.fill('input[name="email"]', BIA.email);
+      await bia.fill('input[name="password"]', BIA.password);
+      await bia.click('button[type="submit"]');
+      await bia.waitForURL(`${BASE}/admin`);
+      await bia.goto(`${BASE}/admin/tarefas?visao=minhas`);
+      await bia.getByRole("link", { name: "tarefas da Bia" }).waitFor();
+      await bia.getByText("renovar domínio do site").waitFor();
+      await bia.getByText(/atrasadas \(\d+\)/).waitFor();
+      await settle(bia);
+      await bia.screenshot({ path: `${SHOTS}/mobile-minhas-tarefas.png`, fullPage: true });
+      const overflow = await bia.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(overflow <= 1, `minhas tarefas tem rolagem horizontal no celular (${overflow}px)`);
+      await bia.getByRole("checkbox", { name: /renovar domínio do site/ }).check();
+      await bia.waitForTimeout(800);
+      await ctx.close();
+      await admin.goto(`${BASE}/admin/tarefas?q=renovar`);
+      assert((await admin.locator("table").getByLabel("status").first().inputValue()) === "done", "a conclusão da Bia não apareceu para a Nana");
+    });
+    await step("kanban: arrastar cartão muda o status", async () => {
+      await admin.goto(`${BASE}/admin/tarefas?visao=kanban&q=mantas`);
+      const card = admin.locator("li[draggable]").filter({ hasText: "comprar mantas" });
+      await card.dragTo(admin.locator('section[aria-label="em andamento"]'));
+      await admin.waitForTimeout(1000);
+      await admin.reload();
+      await admin.locator('section[aria-label="em andamento"]').getByText("comprar mantas").waitFor();
+      await settle(admin);
+      await admin.goto(`${BASE}/admin/tarefas?visao=kanban`);
+      await settle(admin);
+      await admin.screenshot({ path: `${SHOTS}/admin-tarefas-kanban.png`, fullPage: true });
+    });
+    await step("visão geral mostra os indicadores das tarefas", async () => {
+      await admin.goto(`${BASE}/admin`);
+      await admin.getByText("organização da nós").waitFor();
+      const stat = async (label: string) => Number(await admin.locator("a.a-card", { hasText: label }).locator("p").nth(1).innerText());
+      assert((await stat("concluídas")) === 2, "concluídas deveria ser 2");
+      assert((await stat("em andamento")) === 1, "em andamento deveria ser 1");
+      assert((await stat("tarefas pendentes")) === 10, "pendentes deveria ser 10");
+      await admin.getByText("piquenique literário no parque").first().waitFor();
+      await settle(admin);
+      await admin.screenshot({ path: `${SHOTS}/admin-dashboard-workspace.png`, fullPage: true });
+    });
+    await step("calendário mostra encontro em planejamento, prazos e datas importantes", async () => {
+      await admin.goto(`${BASE}/admin/calendario?mes=${nextMonth}`);
+      await admin.locator("a", { hasText: "piquenique literário no parque" }).first().waitFor();
+      await admin.fill('input[name="title"]', "aniversário da nós");
+      await admin.fill('input[name="date"]', `${nextMonth}-15`);
+      await admin.getByRole("button", { name: "adicionar data" }).click();
+      await admin.getByText("data adicionada").waitFor();
+      await admin.locator("span", { hasText: "aniversário da nós" }).first().waitFor();
+      await settle(admin);
+      await admin.screenshot({ path: `${SHOTS}/admin-calendario.png`, fullPage: true });
+    });
+    await step("excluir o encontro mantém as tarefas e a ideia", async () => {
+      await admin.goto(ideaEventUrl);
+      admin.once("dialog", (d) => d.accept());
+      await admin.getByRole("button", { name: "excluir" }).click();
+      await admin.waitForURL(/excluido=1/);
+      await admin.goto(`${BASE}/admin/tarefas?q=mantas`);
+      await admin.locator("table").getByText("comprar mantas").waitFor();
+      await admin.goto(`${BASE}${ideaUrl}`);
+      await admin.getByText("transformar em encontro oficial").waitFor();
+    });
+    await step("apagar tarefa e ideia", async () => {
+      await admin.goto(`${BASE}/admin/tarefas?q=renovar`);
+      admin.once("dialog", (d) => d.accept());
+      await admin.locator("table").getByRole("button", { name: "apagar" }).first().click();
+      await admin.getByText("nenhuma tarefa com esses filtros").waitFor();
+      await admin.goto(`${BASE}${ideaUrl}`);
+      admin.once("dialog", (d) => d.accept());
+      await admin.getByRole("button", { name: "apagar ideia" }).click();
+      await admin.waitForURL(`${BASE}/admin/ideias`);
     });
 
     console.log("\nvisual");

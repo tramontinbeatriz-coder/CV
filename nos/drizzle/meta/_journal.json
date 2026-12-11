@@ -29,6 +29,13 @@
       "when": 1795439278155,
       "tag": "0003_cupons",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797001639288,
+      "tag": "0004_workspace",
+      "breakpoints": true
     }
   ]
 }

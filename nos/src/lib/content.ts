@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { settings } from "./db/schema";
+import { NOS_WHATSAPP } from "./whatsapp";
 
 /**
  * Todos os textos institucionais editáveis no painel (/admin/conteudo).
@@ -83,7 +84,7 @@ export const CONTENT_FIELDS = {
   // CONTATO
   instagram_handle: { group: "contato", type: "text", label: "instagram (sem @)", default: "thenos.club" },
   contact_email: { group: "contato", type: "email", label: "e-mail de contato", default: "thenossclub@gmail.com" },
-  contact_whatsapp: { group: "contato", type: "text", label: "whatsapp de contato", help: "com DDD, ex.: 51 99999-9999. deixe vazio para não mostrar no site", default: "" },
+  contact_whatsapp: { group: "contato", type: "text", label: "whatsapp de contato", help: "com DDD, ex.: 51 99999-9999. é para onde vai o \"fale com a gente\" do site. deixe vazio para usar o whatsapp business da nós", default: NOS_WHATSAPP },
   contact_note: { group: "contato", type: "text", label: "frase do rodapé", default: "feito com calma em porto alegre." },
 
   // SEO
